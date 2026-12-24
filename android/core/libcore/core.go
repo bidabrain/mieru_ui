@@ -67,7 +67,10 @@ func start(o Options) error {
 		if listener.GetPorts().TProxyPort != o.Router.TProxyPort {
 			return fmt.Errorf("TPROXY 端口 %d 监听失败（可能被占用），请查看日志", o.Router.TProxyPort)
 		}
-	} else if !listener.GetTunConf().Enable {
+	} else if o.MixedPort > 0 && (o.LocalOnly || o.Desktop != nil) && listener.GetPorts().MixedPort != o.MixedPort {
+		executor.Shutdown()
+		return fmt.Errorf("本地端口 %d 监听失败，请尝试其他端口", o.MixedPort)
+	} else if !o.LocalOnly && !listener.GetTunConf().Enable {
 		executor.Shutdown()
 		return errors.New("TUN 启动失败，请查看日志")
 	}

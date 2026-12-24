@@ -1,0 +1,65 @@
+name: Windows
+on:
+  push:
+    tags: ["windows-v*"]
+    branches: [main]
+    paths: ["windows/**", "android/core/**", ".github/workflows/windows.yml"]
+  pull_request:
+    paths: ["windows/**", "android/core/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: android/core/go.mod
+          cache-dependency-path: android/core/go.sum
+      - name: Test shared core
+        run: go -C android/core test -tags with_gvisor ./libcore
+      - name: Build and test client
+        shell: powershell
+        run: |
+          $v = '0.0.0'
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            if ($env:GITHUB_REF_NAME -notmatch '^windows-v(\d+\.\d+\.\d+)$') { throw 'Invalid version' }
+            $v = $Matches[1]
+          }
+          ./windows/build.ps1 -Version $v
+          ./windows/smoke.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: windows/build/Mieru-Windows-x64.zip
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/windows-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+      - name: Publish Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum Mieru-Windows-x64.zip | tee SHA256SUMS-windows
+          gh release create "$GITHUB_REF_NAME" Mieru-Windows-x64.zip SHA256SUMS-windows \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
+            --title "Mieru Windows ${GITHUB_REF_NAME#windows-v}" \
+            --notes 'Mieru Windows 客户端（x64，需 .NET Framework 4.8）。
+
+          下载并完整解压 `Mieru-Windows-x64.zip`，运行 `Mieru.exe`。升级前请先退出托盘中的旧版。
+
+          - 支持本地 HTTP / SOCKS5、系统代理和 TUN。仅 TUN 需要以管理员身份运行。
+          - 可从剪贴板、二维码图片或配置文件导入节点，支持分流、测速与实时流量统计。
+          - 安装包未签名，可对照 `SHA256SUMS-windows` 核验下载文件。'

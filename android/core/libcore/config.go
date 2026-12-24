@@ -243,12 +243,16 @@ func appPathRegex(apps []string) (string, error) {
 	var alts []string
 	for _, a := range apps {
 		a = strings.TrimRight(strings.TrimSpace(a), "/")
-		if !strings.HasPrefix(a, "/") || len(a) < 2 {
+		exe := len(a) > 3 && a[1:3] == ":\\" && strings.HasSuffix(strings.ToLower(a), ".exe")
+		if !exe && (!strings.HasPrefix(a, "/") || len(a) < 2) {
 			return "", fmt.Errorf("应用路径无效 %q", a)
 		}
 		var b strings.Builder
 		b.WriteString("^")
-		for _, r := range a + "/" {
+		if !exe {
+			a += "/"
+		}
+		for _, r := range a {
 			switch {
 			case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '/', r == '_', r == '-', r == ' ':
 				b.WriteRune(r)
@@ -259,6 +263,9 @@ func appPathRegex(apps []string) (string, error) {
 			default:
 				b.WriteRune(r)
 			}
+		}
+		if exe {
+			b.WriteString("$")
 		}
 		alts = append(alts, b.String())
 	}
@@ -397,7 +404,13 @@ func buildConfig(o Options) ([]byte, error) {
 	if o.MixedPort < 0 || o.MixedPort > 65535 {
 		return nil, fmt.Errorf("本地代理端口无效 %d", o.MixedPort)
 	}
-	if r := o.Router; r != nil {
+	if o.LocalOnly {
+		if o.MixedPort == 0 || o.Router != nil || o.Desktop != nil {
+			return nil, errors.New("本地代理需要独立的非零监听端口")
+		}
+		cfg["mixed-port"] = o.MixedPort
+		cfg["bind-address"] = "127.0.0.1"
+	} else if r := o.Router; r != nil {
 		// OpenWrt: LAN traffic arrives via nftables TPROXY, DNS via dnsmasq. Listeners
 		// must accept LAN sources (allow-lan); the WAN side is closed by the firewall.
 		for _, p := range []struct {

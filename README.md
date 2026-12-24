@@ -19,6 +19,7 @@
 - [客户端连接](#客户端连接)
 - [Android 客户端](#android-客户端)
 - [macOS 客户端](#macos-客户端)
+- [Windows 客户端](#windows-客户端)
 - [OpenWrt 插件](#openwrt-插件)
 - [命令行](#命令行)
 - [卸载](#卸载)
@@ -301,6 +302,24 @@ VERSION=1.0.0 bash macos/build.sh
 产物在 `macos/build/`。内核测试：`cd macos/core && go test -tags with_gvisor ./...`
 
 ---
+
+## Windows 客户端
+
+`windows/` 是 Windows x64 桌面客户端，使用 WinForms，与 Android 和 macOS 共用 Go 内核。详见 [Windows 使用说明](windows/README.md)。
+
+1. 完整解压 `Mieru-Windows-x64.zip`，启动 `Mieru.exe`。
+2. 从面板复制 `mierus://` 分享链接，点击「导入节点 → 从剪贴板导入」。也可手动添加、导入二维码图片或客户端 JSON。导入时追加并去重，节点通过 Windows DPAPI 加密保存。
+3. 选择节点、分流模式和接入方式。本地代理默认监听 `127.0.0.1:7890`。系统代理模式在停止时恢复原设置。TUN 需要以管理员身份运行，支持按应用路径分流。
+4. 可测试节点延迟、查看实时流量和日志、编辑规则和 DNS。设置页支持登录自启、托盘和检查更新。
+
+在 Windows x64 上安装 Go 1.26 和 .NET Framework 4.8 后，从仓库根目录执行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File windows/build.ps1
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File windows/smoke.ps1
+```
+
+产物在 `windows/build/`。首次构建从 NuGet 下载并校验 ZXing.Net。推送 `windows-v1.2.3` 格式的标签会触发 GitHub Actions 测试、打包和发布。
 
 ## OpenWrt 插件
 
@@ -619,4 +638,4 @@ wrt/build.sh         打包 .ipk；wrt/build-apk.sh 打包 .apk；wrt/install.sh
 
 ## License
 
-面板：MIT。Android 客户端（`android/`）和 OpenWrt 插件（`wrt/`）：GPL-3.0。
+面板：MIT。Android 客户端（`android/`）、Windows 客户端（`windows/`）和 OpenWrt 插件（`wrt/`）：GPL-3.0。
