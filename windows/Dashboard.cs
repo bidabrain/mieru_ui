@@ -23,15 +23,17 @@ partial class Mieru {
         status.TextAlign=ContentAlignment.MiddleRight;RightAlign(status);
         Put(p,banner,0,60,790,106);Stretch(banner);
         banner.Paint+=DrawBanner;
+        toggle.PaintBackdrop=DrawLandscape;
+        banner.Resize+=delegate {toggle.Invalidate();};
         Put(banner,toggle,617,29,150,48);RightAlign(toggle);
         toggle.Symbol="\uE7E8";
         toggle.Click+=delegate {Toggle();};
         var options=Card(p,178,62);
-        Title(options,"接入方式",16,16,84,strong);
+        Title(options,"接入方式",16,16,79,strong);
         Put(options,access,106,17,164);
-        Title(options,"分流模式",298,16,88,strong);
+        Title(options,"分流模式",298,16,79,strong);
         Put(options,mode,388,17,150);
-        Title(options,"本地端口",567,16,87,strong); Put(options,port,656,21,112);
+        Title(options,"本地端口",567,16,79,strong); Put(options,port,656,21,112);
         Stretch(port);
         stats=Card(p,252,87);
         stats.Paint+=DrawStats;
@@ -88,10 +90,10 @@ partial class Mieru {
         hints.SetToolTip(nodes,nodes.SelectedIndex>=0 && nodes.SelectedIndex<names.Count?names[nodes.SelectedIndex]:"");
         nodes.Parent.Invalidate();nodes.Invalidate();banner.Invalidate();
     }
-    void DrawBanner(object sender,PaintEventArgs e) {
-        var g=e.Graphics; int w=banner.Width;
+    static void DrawLandscape(Graphics g,int w) {
+        var state=g.Save();
         using(var path=Shape(0,0,w,106,14)) {
-            g.SetClip(path);
+            g.SetClip(path,CombineMode.Intersect);
             g.DrawImage(mountain,new Rectangle(0,-41,w,193));
             using(var wash=new LinearGradientBrush(new Rectangle(0,0,w,106),
                 dark?Hex(0x16353d):Hex(0xdaf3f1),Color.Transparent,0f)) {
@@ -102,8 +104,12 @@ partial class Mieru {
                 };
                 g.FillRectangle(wash,0,0,w,106);
             }
-            g.ResetClip();
         }
+        g.Restore(state);
+    }
+    void DrawBanner(object sender,PaintEventArgs e) {
+        var g=e.Graphics; int w=banner.Width;
+        DrawLandscape(g,w);
         bool ready=duration.IsRunning;
         Box(g,22,32,17,17,8,ready?Hex(0x0abd66):worker==null?Muted:Color.Orange,Color.Transparent);
         Txt(g,ready?"已连接":worker==null?"未连接":"正在启动",heading,Ink,49,17,218,43);

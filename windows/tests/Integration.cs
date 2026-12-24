@@ -1,5 +1,7 @@
 using System;
 using System.Diagnostics;
+using System.Drawing;
+using System.Reflection;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -17,6 +19,36 @@ class Integration {
     }
 }
 partial class Mieru {
+    // A clean DrawToBitmap can hide both dirty back buffers and overlapping labels.
+    static Bitmap PaintOver(Control c, Color previous) {
+        var frame=new Bitmap(c.Width,c.Height);
+        using(var g=Graphics.FromImage(frame)) {
+            g.Clear(previous);
+            var paint=c.GetType().GetMethod("OnPaint",BindingFlags.Instance|BindingFlags.NonPublic);
+            using(var args=new PaintEventArgs(g,c.ClientRectangle))paint.Invoke(c,new object[]{args});
+        }
+        return frame;
+    }
+    static void CheckLayout(Control parent) {
+        foreach(Control c in parent.Controls) {
+            if(c is Sheet)CheckLayout(c);
+            if(c is Label)foreach(Control sibling in parent.Controls) {
+                if(c==sibling)continue;
+                var bounds=sibling.Bounds;
+                if(sibling is ComboBox || sibling is NumericUpDown || sibling is TextBox)
+                    bounds.Inflate(6,5);
+                Assert(!bounds.IntersectsWith(c.Bounds),"Overlap: "+c.Text+" / "+sibling.Text);
+            }
+            if(!(c is Pill || c is Switch))continue;
+            using(var a=PaintOver(c,Color.Magenta))
+            using(var b=PaintOver(c,Color.Lime)) {
+                for(int y=0;y<c.Height;y++)
+                    for(int x=0;x<c.Width;x++)
+                        if(a.GetPixel(x,y)!=b.GetPixel(x,y))
+                            throw new Exception("Stale paint: "+c.Text);
+            }
+        }
+    }
     static void Assert(bool value,string name) {
         if(!value)throw new Exception(name);
     }
@@ -58,8 +90,14 @@ partial class Mieru {
     }
     internal void CheckClient() {
         tray.Visible=false;
+        theme.SelectedIndex=1;
+        ApplyTheme();
+        CheckLayout(side);
+        foreach(var page in pages)CheckLayout(page);
         theme.SelectedIndex=2;
         ApplyTheme();
+        CheckLayout(side);
+        foreach(var page in pages)CheckLayout(page);
         var old=new SystemProxy.Snapshot {Server="proxy.example:3128",Enabled=0,Owned="127.0.0.1:7890"};
         var changes=new System.Collections.Generic.Dictionary<string,object>();
         SystemProxy.RestoreValues("other.example:8080",1,old,(key,val)=>changes[key]=val);

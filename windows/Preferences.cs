@@ -6,7 +6,7 @@ using System.Windows.Forms;
 partial class Mieru {
     static Sheet Section(Control page,int y,int height,string title,bool expand=false) {
         var box=Card(page,y,height,expand);
-        Title(box,title,21,13,690,strong);
+        Title(box,title,21,13,455,strong);
         return box;
     }
     static void Field(Control box,TextBox text,int x,int y,int w,int h,bool expand=false) {

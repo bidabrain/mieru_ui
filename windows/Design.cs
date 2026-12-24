@@ -46,6 +46,8 @@ partial class Mieru {
         public Switch(){Cursor=Cursors.Hand;DoubleBuffered=true;}
         protected override void OnPaint(PaintEventArgs e) {
             var g=e.Graphics;
+            // ButtonBase can reuse a dirty buffer on hover, focus and page switches.
+            g.Clear(BackColor);
             Box(g,0,5,37,20,10,!Enabled?Line:Checked?teal:Muted,Color.Transparent);
             g.FillEllipse(Brushes.White,Checked?20:3,8,14,14);
             Txt(g,Text,Font,Enabled?Ink:Muted,46,0,Width-46,Height);
@@ -67,7 +69,7 @@ partial class Mieru {
     }
     sealed class Sheet:Panel {
         public bool Card;
-        public Sheet(){DoubleBuffered=true;}
+        public Sheet(){DoubleBuffered=true;ResizeRedraw=true;}
         protected override void OnPaint(PaintEventArgs e) {
             if(Card)Box(e.Graphics,0,0,Width-1,Height-1,13,Paper,Line);
             if(Card)foreach(Control child in Controls) {
@@ -79,6 +81,7 @@ partial class Mieru {
     }
     sealed class Pill:Button {
         public bool Primary,Nav,Active;
+        public Action<Graphics,int> PaintBackdrop;
         public string Symbol="";
         bool over;
         public Pill(){FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;Cursor=Cursors.Hand;DoubleBuffered=true;}
@@ -88,7 +91,13 @@ partial class Mieru {
             var g=e.Graphics;
             Color fill=Primary?(over?Hex(0x00675f):teal):Nav && Active?Tint:over?Tint:Nav?Parent.BackColor:Paper;
             Color fg=!Enabled?Muted:Primary?Color.White:Active?Accent:Ink;
-            if(Parent is Sheet && ((Sheet)Parent).Card)g.Clear(Paper);
+            g.Clear(Parent is Sheet && ((Sheet)Parent).Card?Paper:Parent.BackColor);
+            if(PaintBackdrop!=null) {
+                var state=g.Save();
+                g.TranslateTransform(-Left,-Top);
+                PaintBackdrop(g,Parent.Width);
+                g.Restore(state);
+            }
             Box(g,0,0,Width-1,Height-1,8,fill,Primary||Nav?Color.Transparent:Line);
             if(Nav && Active)Box(g,1,5,4,Height-10,2,teal,Color.Transparent);
             int off=Symbol==""?0:26;
@@ -107,7 +116,9 @@ partial class Mieru {
     }
     static void RightAlign(Control c){c.Anchor=AnchorStyles.Top|AnchorStyles.Right;}
     static Label Title(Control parent,string text,int x,int y,int w,Font font) {
-        var l=new Label{Text=text,Font=font,TextAlign=ContentAlignment.MiddleLeft};
+        var l=new Label{Text=text,Font=font,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true};
+        // An opaque label also covers siblings in the unused part of its bounds.
+        w=Math.Min(w,TextRenderer.MeasureText(text,font).Width+6);
         Put(parent,l,x,y,w,font==heading?42:30);return l;
     }
     Panel Page(string name,string symbol) {
