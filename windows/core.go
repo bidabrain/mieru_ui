@@ -24,8 +24,8 @@ func read(in *bufio.Reader) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Windows PowerShell may prefix redirected UTF-8 input with a BOM.
-	return base64.StdEncoding.DecodeString(strings.TrimPrefix(line, "\uFEFF"))
+	// Console.InputEncoding and PowerShell's pipeline writer can each add a BOM.
+	return base64.StdEncoding.DecodeString(strings.TrimLeft(line, "\uFEFF"))
 }
 
 func main() {
