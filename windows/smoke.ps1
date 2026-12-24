@@ -1,7 +1,16 @@
 $ErrorActionPreference = 'Stop'
 $sample = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('mierus://test:dummy@example.com?port=443&protocol=TCP'))
 $exe = Join-Path $PSScriptRoot 'build\mieru-core.exe'
-if (($sample | & $exe list - 0) -notmatch '^NODE ') { throw 'Import failed' }
+$savedEncoding = $OutputEncoding
+try {
+    foreach ($bom in @($false, $true)) {
+        $OutputEncoding = [Text.UTF8Encoding]::new($bom)
+        $reply = @($sample | & $exe list - 0)
+        if ($LASTEXITCODE -ne 0 -or !($reply -match '^NODE ')) {
+            throw "Import failed (BOM=$bom, exit=$LASTEXITCODE): $reply"
+        }
+    }
+} finally { $OutputEncoding = $savedEncoding }
 $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
 $probe.Start()
 $port = $probe.LocalEndpoint.Port

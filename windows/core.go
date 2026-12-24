@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/bidabrain/mieru_ui/android/core/libcore"
@@ -23,7 +24,8 @@ func read(in *bufio.Reader) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return base64.StdEncoding.DecodeString(line)
+	// Windows PowerShell may prefix redirected UTF-8 input with a BOM.
+	return base64.StdEncoding.DecodeString(strings.TrimPrefix(line, "\uFEFF"))
 }
 
 func main() {
